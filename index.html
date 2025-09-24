@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="pageTitle">Tour Package Price Estimator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f4f9;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        h1, h2 {
+            color: #333;
+            text-align: center;
+        }
+        
+        .language-selector {
+            text-align: right;
+            margin-bottom: 20px;
+        }
+
+        .selection-panel, .summary-panel {
+            margin-bottom: 20px;
+        }
+
+        .item-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+            padding: 10px 0;
+        }
+
+        .item-card {
+            background: #eef;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            transition: transform 0.2s;
+        }
+
+        .item-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .item-card label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        .item-card select, .item-card input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+            margin-top: 5px;
+        }
+        
+        .item-card input[type="number"] {
+            width: calc(50% - 5px);
+            display: inline-block;
+            vertical-align: top;
+            margin-right: 10px;
+        }
+        
+        .item-card .quantity-input {
+            width: calc(100% - 10px);
+            margin-top: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th, td {
+            padding: 12px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background-color: #f2f2f2;
+        }
+
+        tfoot td {
+            font-weight: bold;
+        }
+
+        .buttons {
+            text-align: right;
+            margin-top: 20px;
+        }
+
+        .buttons button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        #downloadPdf {
+            background-color: #d9534f;
+            color: white;
+        }
+
+        #downloadExcel {
+            background-color: #5cb85c;
+            color: white;
+            margin-left: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .item-list {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="language-selector">
+            <label for="languageSelect">Language:</label>
+            <select id="languageSelect">
+                <option value="en">English</option>
+                <option value="ko">한국어</option>
+            </select>
+        </div>
+        <h1 data-i18n="mainTitle">Tour Package Price Estimator 💰</h1>
+        <p data-i18n="mainDescription">Select the items for your tour package and apply a discount to calculate the final price.</p>
+        <hr>
+
+        <div class="selection-panel">
+            <h2 data-i18n="selectItemsTitle">Select Items</h2>
+            <div id="itemList" class="item-list">
+                <!-- Items will be dynamically loaded here -->
+            </div>
+        </div>
+
+        <hr>
+
+        <div class="summary-panel">
+            <h2 data-i18n="summaryTitle">Price Summary</h2>
+            <table id="summaryTable">
+                <thead>
+                    <tr>
+                        <th data-i18n="tableHeaderItem">Item</th>
+                        <th data-i18n="tableHeaderDivision">Division</th>
+                        <th data-i18n="tableHeaderOriginalPrice">Original Price (THB)</th>
+                        <th data-i18n="tableHeaderQuantity">Quantity</th>
+                        <th data-i18n="tableHeaderDiscount">Discount Applied</th>
+                        <th data-i18n="tableHeaderFinalPrice">Final Price (THB)</th>
+                    </tr>
+                </thead>
+                <tbody id="summaryBody">
+                    <!-- Summary rows will be dynamically loaded here -->
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="5" data-i18n="tableFooterTotal">Total Price</td>
+                        <td id="totalPrice">0.00</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="buttons">
+            <button id="downloadPdf" data-i18n="downloadPdfBtn">Download PDF</button>
+            <button id="downloadExcel" data-i18n="downloadExcelBtn">Download Excel</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        const translations = {
+            en: {
+                pageTitle: 'Tour Package Price Estimator',
+                mainTitle: 'Tour Package Price Estimator 💰',
+                mainDescription: 'Select the items for your tour package and apply a discount to calculate the final price.',
+                selectItemsTitle: 'Select Items',
+                summaryTitle: 'Price Summary',
+                tableHeaderItem: 'Item',
+                tableHeaderDivision: 'Division',
+                tableHeaderOriginalPrice: 'Original Price (THB)',
+                tableHeaderQuantity: 'Quantity',
+                tableHeaderDiscount: 'Discount Applied',
+                tableHeaderFinalPrice: 'Final Price (THB)',
+                tableFooterTotal: 'Total Price',
+                downloadPdfBtn: 'Download PDF',
+                downloadExcelBtn: 'Download Excel',
+                quantityLabel: (unit) => `Number of ${unit}s:`,
+                itemPriceLabel: (division, price) => `${division} - ${price} THB`
+            },
+            ko: {
+                pageTitle: '투어 패키지 가격 계산기',
+                mainTitle: '투어 패키지 가격 계산기 💰',
+                mainDescription: '투어 패키지 품목을 선택하고 할인을 적용하여 최종 가격을 계산하세요.',
+                selectItemsTitle: '품목 선택',
+                summaryTitle: '가격 요약',
+                tableHeaderItem: '품목',
+                tableHeaderDivision: '분류',
+                tableHeaderOriginalPrice: '원래 가격 (THB)',
+                tableHeaderQuantity: '수량',
+                tableHeaderDiscount: '적용된 할인',
+                tableHeaderFinalPrice: '최종 가격 (THB)',
+                tableFooterTotal: '총 가격',
+                downloadPdfBtn: 'PDF 다운로드',
+                downloadExcelBtn: 'Excel 다운로드',
+                quantityLabel: (unit) => `수량 (${unit}):`,
+                itemPriceLabel: (division, price) => `${division} - ${price} THB`
+            }
+        };
+
+        let currentLanguage = 'en';
+
+        // Data from the provided PDF, structured for easy access.
+        const itemsData = [
+            // Champagne
+            { division: 'Champagne', name: 'Krug Grande Cuvee', division_ko: '샴페인', name_ko: '크룩 그랑 퀴베', price: 12599 },
+            { division: 'Champagne', name: 'Louis Roederer Crystal', division_ko: '샴페인', name_ko: '루이 로데레 크리스탈', price: 14429 },
+            { division: 'Champagne', name: 'Dom Perignon Vintage 2015', division_ko: '샴페인', name_ko: '돔 페리뇽 빈티지 2015', price: 10419 },
+            { division: 'Champagne', name: 'Salon Blanc de Blanc', division_ko: '샴페인', name_ko: '살롱 블랑 드 블랑', price: 1915 },
+
+            // Whiskey
+            { division: 'Whiskey', name: 'Glenlivet 18 Years', division_ko: '위스키', name_ko: '글렌리벳 18년', price: 3490 },
+            { division: 'Whiskey', name: 'Lagavulin 16 Years', division_ko: '위스키', name_ko: '라가불린 16년', price: 6109 },
+            { division: 'Whiskey', name: 'Macallan 18/30/40 Years', division_ko: '위스키', name_ko: '맥캘란 18/30/40년', price: 28399 },
+            { division: 'Whiskey', name: 'Yamazaki 18 Years', division_ko: '위스키', name_ko: '야마자키 18년', price: 69000 },
+            { division: 'Whiskey', name: 'Hibiki 21 Years', division_ko: '위스키', name_ko: '히비키 21년', price: 65999 },
+            { division: 'Whiskey', name: 'Glenfiddich 30 Years', division_ko: '위스키', name_ko: '글렌피딕 30년', price: 69000 },
+            { division: 'Whiskey', name: 'Ardbeg 25 Years (2021)', division_ko: '위스키', name_ko: '아드벡 25년 (2021)', price: 21899 },
+            { division: 'Whiskey', name: 'Ardbeg 25 Years (2020)', division_ko: '위스키', name_ko: '아드벡 25년 (2020)', price: 29999 },
+
+            // Wine
+            { division: 'Wine', name: 'Chateau Margaux (2018)', division_ko: '와인', name_ko: '샤토 마고 (2018)', price: 34899 },
+            { division: 'Wine', name: 'Chateau Margaux (2010)', division_ko: '와인', name_ko: '샤토 마고 (2010)', price: 39999 },
+            { division: 'Wine', name: 'Chateau Margaux (2000)', division_ko: '와인', name_ko: '샤토 마고 (2000)', price: 59990 },
+            { division: 'Wine', name: 'Chateau Margaux (2021)', division_ko: '와인', name_ko: '샤토 마고 (2021)', price: 18715 },
+            { division: 'Wine', name: 'Opus One (2019)', division_ko: '와인', name_ko: '오퍼스 원 (2019)', price: 19425 },
+            { division: 'Wine', name: 'Opus One (2018)', division_ko: '와인', name_ko: '오퍼스 원 (2018)', price: 19425 },
+            { division: 'Wine', name: 'Opus One (2012)', division_ko: '와인', name_ko: '오퍼스 원 (2012)', price: 20125 },
+            { division: 'Wine', name: 'Château Mouton Rothschild (2019)', division_ko: '와인', name_ko: '샤토 무통 로쉴드 (2019)', price: 34200 },
+            { division: 'Wine', name: 'Château Mouton Rothschild (2018)', division_ko: '와인', name_ko: '샤토 무통 로쉴드 (2018)', price: 32095 },
+            { division: 'Wine', name: 'Château Mouton Rothschild (2015)', division_ko: '와인', name_ko: '샤토 무통 로쉴드 (2015)', price: 29955 },
+            { division: 'Wine', name: 'Château Mouton Rothschild (2012)', division_ko: '와인', name_ko: '샤토 무통 로쉴드 (2012)', price: 39055 },
+            { division: 'Wine', name: 'Chateau Latour (2013)', division_ko: '와인', name_ko: '샤토 라투르 (2013)', price: 32100 },
+            { division: 'Wine', name: 'Chateau Latour (2020)', division_ko: '와인', name_ko: '샤토 라투르 (2020)', price: 36300 },
+            { division: 'Wine', name: 'Chateau Lafite Rothschild (2019)', division_ko: '와인', name_ko: '샤토 라피트 로쉴드 (2019)', price: 29600 },
+            { division: 'Wine', name: 'Chateau Lafite Rothschild (2015)', division_ko: '와인', name_ko: '샤토 라피트 로쉴드 (2015)', price: 44195 },
+
+            // Vodka, Gin, Tequila, Cognac (selected items)
+            { division: 'Vodka', name: 'Absolute Elix', division_ko: '보드카', name_ko: '앱솔루트 엘릭스', price: 2549 },
+            { division: 'Vodka', name: 'Belvedere', division_ko: '보드카', name_ko: '벨베디어', price: 1999 },
+            { division: 'Gin', name: 'Bombay Sapphee Premier Crew', division_ko: '진', name_ko: '봄베이 사파이어 프리미어 크루', price: 1479 },
+            { division: 'Gin', name: 'Monkey-47', division_ko: '진', name_ko: '몽키 47', price: 2689 },
+            { division: 'Tequila', name: 'Don Julio 1942', division_ko: '데킬라', name_ko: '돈 훌리오 1942', price: 11999 },
+            { division: 'Cognac', name: 'Hennessy Paradis/Richard', division_ko: '코냑', name_ko: '헤네시 파라디/리처드', price: 348569 },
+            { division: 'Cognac', name: 'Remy Martin XO/Louis', division_ko: '코냑', name_ko: '레미 마틴 XO/루이', price: 227329 },
+            
+            // Transportation (selected items)
+            { division: 'Transportation (van)', name: 'Mercedes V-Class (Per Day)', division_ko: '교통수단 (밴)', name_ko: '메르세데스 V-클래스 (일)', price: 14990, unit: 'day', unit_ko: '일' },
+            { division: 'Transportation (van)', name: 'Mercedes V-Class (Suvarnabhumi Airport)', division_ko: '교통수단 (밴)', name_ko: '메르세데스 V-클래스 (수완나품 공항)', price: 3500 },
+            { division: 'Transportation (van)', name: 'Toyota Alphard (6 hrs)', division_ko: '교통수단 (밴)', name_ko: '도요타 알파드 (6시간)', price: 6000, unit: 'hour', unit_ko: '시간' },
+            { division: 'Transportation (van)', name: 'Hyundai Starla Lounge (Don Muang Airport)', division_ko: '교통수단 (밴)', name_ko: '현대 스타라 라운지 (돈므앙 공항)', price: 2300 },
+            { division: 'Sedan & SUV', name: 'Mercedes-Benz S-Class (10 hrs)', division_ko: '세단 & SUV', name_ko: '메르세데스-벤츠 S-클래스 (10시간)', price: 15000, unit: 'hour', unit_ko: '시간' },
+            { division: 'Sedan & SUV', name: 'BMW 7 Series (Per Day)', division_ko: '세단 & SUV', name_ko: 'BMW 7시리즈 (일)', price: 19000, unit: 'day', unit_ko: '일' },
+            { division: 'Sedan & SUV', name: 'Range Rover Vogue (Per Day)', division_ko: '세단 & SUV', name_ko: '레인지로버 보그 (일)', price: 45000, unit: 'day', unit_ko: '일' },
+
+            // Sports Car
+            { division: 'Sports Car', name: 'McLaren 720S (Per Day)', division_ko: '스포츠카', name_ko: '맥라렌 720S (일)', price: 189000, unit: 'day', unit_ko: '일' },
+            { division: 'Sports Car', name: 'Lamborghini (Per Day)', division_ko: '스포츠카', name_ko: '람보르기니 (일)', price: 150000, unit: 'day', unit_ko: '일' },
+            { division: 'Sports Car', name: 'Ferrari (Per Day)', division_ko: '스포츠카', name_ko: '페라리 (일)', price: 150000, unit: 'day', unit_ko: '일' },
+
+            // Special Transportation
+            { division: 'Special Transportation', name: 'Helicopter (Phuket)', division_ko: '특별 교통수단', name_ko: '헬리콥터 (푸켓)', price: 56900 },
+            { division: 'Special Transportation', name: 'Helicopter (Per Hour)', division_ko: '특별 교통수단', name_ko: '헬리콥터 (시간당)', price: 87500, unit: 'hour', unit_ko: '시간' },
+            { division: 'Yachts', name: 'Yachts 30ft (Per Day)', division_ko: '요트', name_ko: '요트 30피트 (일)', price: 62000, unit: 'day', unit_ko: '일' },
+            { division: 'Yachts', name: 'Yachts 50ft (Per Day)', division_ko: '요트', name_ko: '요트 50피트 (일)', price: 76500, unit: 'day', unit_ko: '일' },
+            { division: 'Yachts', name: 'Yachts 80ft (Per Day)', division_ko: '요트', name_ko: '요트 80피트 (일)', price: 161900, unit: 'day', unit_ko: '일' },
+            { division: 'Special Transportation', name: 'Private Jet (Per Hour)', division_ko: '특별 교통수단', name_ko: '개인 제트기 (시간당)', price: 336000, unit: 'hour', unit_ko: '시간' },
+
+            // Other Services
+            { division: '5-star hotel/Pool Villa', name: 'Bangkok (Per Day)', division_ko: '5성급 호텔/풀빌라', name_ko: '방콕 (일)', price: '40000-70000', unit: 'day', unit_ko: '일' },
+            { division: '5-star hotel/Pool Villa', name: 'Phuket (Per Day)', division_ko: '5성급 호텔/풀빌라', name_ko: '푸켓 (일)', price: '15000-30000', unit: 'day', unit_ko: '일' },
+            { division: '5-star hotel/Pool Villa', name: 'Pattaya (Per Day)', division_ko: '5성급 호텔/풀빌라', name_ko: '파타야 (일)', price: '8000-12000', unit: 'day', unit_ko: '일' },
+            { division: '5-star hotel/Pool Villa', name: 'Koh Samui (Per Day)', division_ko: '5성급 호텔/풀빌라', name_ko: '코사무이 (일)', price: '12000-60000', unit: 'day', unit_ko: '일' },
+        ];
+
+        const languageSelect = document.getElementById('languageSelect');
+        const itemListDiv = document.getElementById('itemList');
+        const summaryBody = document.getElementById('summaryBody');
+        const totalPriceCell = document.getElementById('totalPrice');
+        const downloadPdfBtn = document.getElementById('downloadPdf');
+        const downloadExcelBtn = document.getElementById('downloadExcel');
+
+        const discounts = [0, 5, 10, 15]; // Discount percentages
+
+        // Function to switch language
+        function switchLanguage(lang) {
+            currentLanguage = lang;
+            const elements = document.querySelectorAll('[data-i18n]');
+            elements.forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang][key]) {
+                    el.textContent = translations[lang][key];
+                }
+            });
+            renderItemList();
+            updateSummary();
+        }
+
+        // 1. Render the item list dynamically from the data
+        function renderItemList() {
+            itemListDiv.innerHTML = '';
+            itemsData.forEach((item, index) => {
+                const itemCard = document.createElement('div');
+                itemCard.className = 'item-card';
+
+                const nameKey = currentLanguage === 'ko' ? 'name_ko' : 'name';
+                const divisionKey = currentLanguage === 'ko' ? 'division_ko' : 'division';
+                const unitKey = currentLanguage === 'ko' ? 'unit_ko' : 'unit';
+
+                const label = document.createElement('label');
+                label.innerHTML = `<input type="checkbox" data-index="${index}"> <strong>${item[nameKey]}</strong><br>
+                                    <small>${translations[currentLanguage].itemPriceLabel(item[divisionKey], item.price)}</small>`;
+
+                const discountSelect = document.createElement('select');
+                discountSelect.className = 'discount-select';
+                discountSelect.dataset.index = index;
+                discounts.forEach(d => {
+                    const option = document.createElement('option');
+                    option.value = d;
+                    option.textContent = d + '%';
+                    discountSelect.appendChild(option);
+                });
+
+                itemCard.appendChild(label);
+                
+                // Add quantity input for items priced per day/hour
+                if (item.unit) {
+                    const quantityLabel = document.createElement('label');
+                    quantityLabel.textContent = translations[currentLanguage].quantityLabel(item[unitKey]);
+                    quantityLabel.className = 'quantity-input';
+                    
+                    const quantityInput = document.createElement('input');
+                    quantityInput.type = 'number';
+                    quantityInput.value = '1';
+                    quantityInput.min = '1';
+                    quantityInput.dataset.index = index;
+                    quantityInput.className = 'quantity-input';
+                    
+                    itemCard.appendChild(quantityLabel);
+                    itemCard.appendChild(quantityInput);
+                }
+
+                itemCard.appendChild(discountSelect);
+                itemListDiv.appendChild(itemCard);
+            });
+
+            // Add event listeners after rendering
+            document.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+                checkbox.addEventListener('change', updateSummary);
+            });
+            document.querySelectorAll('.discount-select').forEach(select => {
+                select.addEventListener('change', updateSummary);
+            });
+            document.querySelectorAll('input[type="number"]').forEach(input => {
+                input.addEventListener('input', updateSummary);
+            });
+        }
+
+        // 2. Update the summary table and total price
+        function updateSummary() {
+            summaryBody.innerHTML = '';
+            let total = 0;
+            const selectedItems = [];
+            const nameKey = currentLanguage === 'ko' ? 'name_ko' : 'name';
+            const divisionKey = currentLanguage === 'ko' ? 'division_ko' : 'division';
+
+            document.querySelectorAll('input[type="checkbox"]:checked').forEach(checkbox => {
+                const index = checkbox.dataset.index;
+                const item = itemsData[index];
+                const discountSelect = document.querySelector(`.discount-select[data-index="${index}"]`);
+                const quantityInput = document.querySelector(`input[type="number"][data-index="${index}"]`);
+                
+                const discount = parseFloat(discountSelect.value);
+                const quantity = quantityInput ? parseInt(quantityInput.value, 10) || 1 : 1;
+
+                // Handle price ranges (e.g., "40000-70000")
+                let originalPrice;
+                if (typeof item.price === 'string' && item.price.includes('-')) {
+                    const [min, max] = item.price.split('-').map(Number);
+                    originalPrice = (min + max) / 2; // Use an average for calculation
+                } else {
+                    originalPrice = item.price;
+                }
+
+                const discountedPrice = originalPrice - (originalPrice * discount / 100);
+                const finalPrice = discountedPrice * quantity;
+                total += finalPrice;
+                
+                selectedItems.push({
+                    name: item[nameKey],
+                    originalPrice: item.price,
+                    discount: `${discount}%`,
+                    finalPrice: finalPrice.toFixed(2),
+                    quantity: quantity
+                });
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${item[nameKey]}</td>
+                    <td>${item[divisionKey]}</td>
+                    <td>${item.price}</td>
+                    <td>${quantity}</td>
+                    <td>${discount}%</td>
+                    <td>${finalPrice.toFixed(2)}</td>
+                `;
+                summaryBody.appendChild(row);
+            });
+
+            totalPriceCell.textContent = total.toFixed(2);
+        }
+
+        // 3. Export to PDF
+        downloadPdfBtn.addEventListener('click', () => {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text(translations[currentLanguage].summaryTitle, 10, 10);
+            
+            // Get data from the summary table
+            const tableData = [];
+            const headers = [
+                translations[currentLanguage].tableHeaderItem,
+                translations[currentLanguage].tableHeaderDivision,
+                translations[currentLanguage].tableHeaderOriginalPrice,
+                translations[currentLanguage].tableHeaderQuantity,
+                translations[currentLanguage].tableHeaderDiscount,
+                translations[currentLanguage].tableHeaderFinalPrice
+            ];
+            tableData.push(headers);
+            
+            document.querySelectorAll('#summaryTable tr').forEach(row => {
+                const rowData = [];
+                row.querySelectorAll('td').forEach(cell => {
+                    rowData.push(cell.textContent);
+                });
+                tableData.push(rowData);
+            });
+
+            const totalRow = [translations[currentLanguage].tableFooterTotal, '', '', '', '', totalPriceCell.textContent];
+            tableData.push(totalRow);
+
+            doc.autoTable({
+                head: [headers],
+                body: tableData.slice(1),
+                startY: 20
+            });
+
+            doc.save(`price_summary_${currentLanguage}.pdf`);
+        });
+
+        // 4. Export to Excel
+        downloadExcelBtn.addEventListener('click', () => {
+            const table = document.getElementById('summaryTable');
+            const wb = XLSX.utils.table_to_book(table, { sheet: translations[currentLanguage].summaryTitle });
+            XLSX.writeFile(wb, `price_summary_${currentLanguage}.xlsx`);
+        });
+        
+        // Event listener for language selection
+        languageSelect.addEventListener('change', (event) => {
+            switchLanguage(event.target.value);
+        });
+
+        // Initial render
+        renderItemList();
+    </script>
+</body>
+</html>
